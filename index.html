@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mail Canvas</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="hero">
+        <div>
+          <p class="eyebrow">Mail.tm Frontend Studio</p>
+          <h1>Mail Canvas</h1>
+          <p class="hero-copy">
+            直接在网页里创建临时邮箱、同步邮件，并把内容像信纸一样保存和展示。
+          </p>
+        </div>
+        <div class="hero-stats">
+          <article class="stat-card">
+            <span>已保存邮箱</span>
+            <strong id="savedMailboxCount">0</strong>
+          </article>
+          <article class="stat-card">
+            <span>缓存邮件</span>
+            <strong id="cachedMessageCount">0</strong>
+          </article>
+          <article class="stat-card">
+            <span>当前状态</span>
+            <strong id="statusBadge">就绪</strong>
+          </article>
+        </div>
+      </header>
+
+      <main class="layout">
+        <aside class="sidebar">
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <p class="section-kicker">新建邮箱</p>
+                <h2>创建一个新收件箱</h2>
+              </div>
+              <button class="ghost-button" id="fillRandomButton" type="button">
+                随机生成
+              </button>
+            </div>
+
+            <form id="createMailboxForm" class="stack-form">
+              <label>
+                地址前缀
+                <input
+                  id="addressPrefixInput"
+                  name="addressPrefix"
+                  type="text"
+                  placeholder="例如 lunaoffice"
+                  autocomplete="off"
+                />
+              </label>
+
+              <label>
+                邮箱域名
+                <select id="domainSelect" name="domain"></select>
+              </label>
+
+              <label>
+                密码
+                <input
+                  id="passwordInput"
+                  name="password"
+                  type="text"
+                  placeholder="自动生成或手动输入"
+                  autocomplete="off"
+                />
+              </label>
+
+              <button class="primary-button" type="submit">
+                创建并保存邮箱
+              </button>
+            </form>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <p class="section-kicker">连接已有邮箱</p>
+                <h2>导入或重新登录</h2>
+              </div>
+            </div>
+
+            <form id="loginMailboxForm" class="stack-form">
+              <label>
+                邮箱地址
+                <input
+                  id="loginAddressInput"
+                  name="address"
+                  type="email"
+                  placeholder="user@example.com"
+                  autocomplete="off"
+                  required
+                />
+              </label>
+
+              <label>
+                密码
+                <input
+                  id="loginPasswordInput"
+                  name="password"
+                  type="text"
+                  placeholder="输入邮箱密码"
+                  autocomplete="off"
+                  required
+                />
+              </label>
+
+              <button class="secondary-button" type="submit">
+                登录并加入本地存储
+              </button>
+            </form>
+
+            <div class="inline-actions">
+              <button class="ghost-button" id="importJsonButton" type="button">
+                导入 JSON
+              </button>
+              <button class="ghost-button" id="exportWorkspaceButton" type="button">
+                导出全部
+              </button>
+            </div>
+            <input id="jsonFileInput" type="file" accept=".json,application/json" hidden />
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <p class="section-kicker">本地工作区</p>
+                <h2>已保存邮箱</h2>
+              </div>
+              <button class="ghost-button" id="refreshAllButton" type="button">
+                全部同步
+              </button>
+            </div>
+
+            <div id="mailboxList" class="mailbox-list"></div>
+          </section>
+        </aside>
+
+        <section class="content">
+          <section class="panel toolbar-panel">
+            <div class="toolbar">
+              <div>
+                <p class="section-kicker">收件箱</p>
+                <h2 id="activeMailboxTitle">请选择一个邮箱</h2>
+              </div>
+              <div class="inline-actions">
+                <button class="ghost-button" id="exportMailboxButton" type="button">
+                  导出当前邮箱
+                </button>
+                <button class="secondary-button" id="refreshInboxButton" type="button">
+                  刷新当前邮箱
+                </button>
+              </div>
+            </div>
+
+            <div id="mailboxMeta" class="mailbox-meta empty-meta">
+              选中左侧邮箱后，这里会显示账号信息、同步时间和缓存状态。
+            </div>
+          </section>
+
+          <section class="workspace-grid">
+            <section class="panel inbox-panel">
+              <div class="panel-head">
+                <div>
+                  <p class="section-kicker">邮件列表</p>
+                  <h2>Inbox</h2>
+                </div>
+              </div>
+              <div id="messageList" class="message-list empty-state">
+                当前还没有可显示的邮件。
+              </div>
+            </section>
+
+            <section class="panel reader-panel">
+              <div class="panel-head">
+                <div>
+                  <p class="section-kicker">信纸阅读区</p>
+                  <h2>Message Paper</h2>
+                </div>
+                <div class="inline-actions">
+                  <button class="ghost-button" id="downloadRawButton" type="button">
+                    下载正文
+                  </button>
+                  <button class="danger-button" id="deleteMessageButton" type="button">
+                    删除邮件
+                  </button>
+                </div>
+              </div>
+
+              <article id="readerPaper" class="reader-paper empty-paper">
+                <div class="paper-tape paper-tape-left"></div>
+                <div class="paper-tape paper-tape-right"></div>
+                <div id="readerContent">
+                  选中一封邮件后，正文会显示在这里，并保存在浏览器本地存储中。
+                </div>
+              </article>
+            </section>
+          </section>
+        </section>
+      </main>
+
+      <section class="sms-studio">
+        <section class="panel sms-header">
+          <div>
+            <p class="section-kicker">SMS Studio</p>
+            <h2>短信收件箱</h2>
+            <p class="hero-copy sms-copy">
+              对接短信平台的入站回调，把短信内容像收件箱一样存下来并展示。
+            </p>
+          </div>
+          <div class="hero-stats sms-hero-stats">
+            <article class="stat-card">
+              <span>已存短信</span>
+              <strong id="storedSmsCount">0</strong>
+            </article>
+            <article class="stat-card">
+              <span>关联号码</span>
+              <strong id="smsNumberCount">0</strong>
+            </article>
+            <article class="stat-card">
+              <span>短信状态</span>
+              <strong id="smsStatusBadge">待连接</strong>
+            </article>
+          </div>
+        </section>
+
+        <section class="sms-grid">
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <p class="section-kicker">平台接入</p>
+                <h2>Webhook 配置</h2>
+              </div>
+              <button class="ghost-button" id="refreshSmsConfigButton" type="button">
+                刷新地址
+              </button>
+            </div>
+
+            <div class="provider-cards">
+              <article class="provider-card">
+                <h3>腾讯云短信回复回调</h3>
+                <p>把控制台里的“回复回调 URL”指向下面这个地址。</p>
+                <div class="provider-url" id="tencentWebhookUrl">加载中...</div>
+                <button
+                  class="ghost-button"
+                  id="copyTencentWebhookButton"
+                  type="button"
+                >
+                  复制腾讯云地址
+                </button>
+              </article>
+
+              <article class="provider-card">
+                <h3>阿里云短信回执回调</h3>
+                <p>把阿里云 `SmsReport` 的 HTTP URL 指向下面这个地址。</p>
+                <div class="provider-url" id="alibabaReportWebhookUrl">加载中...</div>
+                <button
+                  class="ghost-button"
+                  id="copyAlibabaReportWebhookButton"
+                  type="button"
+                >
+                  复制阿里云回执地址
+                </button>
+              </article>
+
+              <article class="provider-card">
+                <h3>阿里云上行短信回调</h3>
+                <p>把阿里云 `InboundSms` 的 HTTP URL 指向下面这个地址。</p>
+                <div class="provider-url" id="alibabaInboundWebhookUrl">加载中...</div>
+                <button
+                  class="ghost-button"
+                  id="copyAlibabaInboundWebhookButton"
+                  type="button"
+                >
+                  复制阿里云上行地址
+                </button>
+              </article>
+
+              <article class="provider-card">
+                <h3>通用 Webhook</h3>
+                <p>其他短信平台可以把消息转成统一 JSON 后推到这里。</p>
+                <div class="provider-url" id="genericWebhookUrl">加载中...</div>
+                <button
+                  class="ghost-button"
+                  id="copyGenericWebhookButton"
+                  type="button"
+                >
+                  复制通用地址
+                </button>
+              </article>
+            </div>
+
+            <div id="smsConfigNotes" class="sms-note-list empty-state">
+              正在读取短信接入说明。
+            </div>
+          </section>
+
+          <section class="panel inbox-panel sms-list-panel">
+            <div class="panel-head">
+              <div>
+                <p class="section-kicker">短信列表</p>
+                <h2>SMS Inbox</h2>
+              </div>
+              <div class="inline-actions">
+                <button class="ghost-button" id="exportSmsButton" type="button">
+                  导出短信
+                </button>
+                <button class="secondary-button" id="refreshSmsButton" type="button">
+                  刷新短信
+                </button>
+              </div>
+            </div>
+
+            <div id="smsMeta" class="mailbox-meta empty-meta">
+              收到平台回调后，短信会自动保存在本地 `sms_workspace.json`。
+            </div>
+
+            <div id="smsMessageList" class="message-list empty-state">
+              还没有收到任何短信回调。
+            </div>
+          </section>
+
+          <section class="panel reader-panel sms-reader-panel">
+            <div class="panel-head">
+              <div>
+                <p class="section-kicker">短信阅读区</p>
+                <h2>SMS Paper</h2>
+              </div>
+              <div class="inline-actions">
+                <button class="ghost-button" id="downloadSmsButton" type="button">
+                  下载短信
+                </button>
+                <button class="danger-button" id="deleteSmsButton" type="button">
+                  删除当前短信
+                </button>
+                <button class="danger-button" id="clearSmsButton" type="button">
+                  清空全部
+                </button>
+              </div>
+            </div>
+
+            <article id="smsReaderPaper" class="reader-paper empty-paper">
+              <div class="paper-tape paper-tape-left"></div>
+              <div class="paper-tape paper-tape-right"></div>
+              <div id="smsReaderContent">
+                当短信平台把回调推送到本服务后，短信正文会显示在这里。
+              </div>
+            </article>
+          </section>
+        </section>
+      </section>
+
+      <section class="persona-studio">
+        <section class="panel persona-header">
+          <div>
+            <p class="section-kicker">Persona Studio</p>
+            <h2>虚拟人物资料库</h2>
+            <p class="hero-copy sms-copy">
+              这里生成的是明确标注为演示用途的虚构人物资料，不对应真实自然人。
+            </p>
+          </div>
+          <div class="hero-stats sms-hero-stats">
+            <article class="stat-card">
+              <span>已存人物</span>
+              <strong id="personaCount">0</strong>
+            </article>
+            <article class="stat-card">
+              <span>当前状态</span>
+              <strong id="personaStatusBadge">待生成</strong>
+            </article>
+            <article class="stat-card">
+              <span>资料用途</span>
+              <strong>演示 / 测试</strong>
+            </article>
+          </div>
+        </section>
+
+        <section class="persona-grid">
+          <section class="panel persona-sidebar">
+            <div class="panel-head">
+              <div>
+                <p class="section-kicker">生成控制</p>
+                <h2>随机资料</h2>
+              </div>
+            </div>
+
+            <div class="inline-actions">
+              <button class="primary-button" id="generatePersonaButton" type="button">
+                生成 1 个
+              </button>
+              <button class="secondary-button" id="generatePersonaBatchButton" type="button">
+                生成 3 个
+              </button>
+            </div>
+
+            <div class="inline-actions">
+              <button class="ghost-button" id="exportPersonaButton" type="button">
+                导出人物
+              </button>
+              <button class="danger-button" id="clearPersonaButton" type="button">
+                清空人物
+              </button>
+            </div>
+
+            <div class="sms-note-list persona-note-list">
+              <div class="sms-note">
+                联系方式是安全占位符，不是可直接注册或冒充他人的真实身份信息。
+              </div>
+              <div class="sms-note">
+                邮箱会使用保留测试域名，手机号会使用演示号段格式。
+              </div>
+            </div>
+
+            <div id="personaList" class="mailbox-list empty-state">
+              还没有生成任何虚构人物。
+            </div>
+          </section>
+
+          <section class="panel persona-reader-panel">
+            <div class="panel-head">
+              <div>
+                <p class="section-kicker">人物档案</p>
+                <h2>Persona Paper</h2>
+              </div>
+            </div>
+
+            <article id="personaPaper" class="reader-paper empty-paper">
+              <div class="paper-tape paper-tape-left"></div>
+              <div class="paper-tape paper-tape-right"></div>
+              <div id="personaContent">
+                生成虚构人物后，完整资料会显示在这里。
+              </div>
+            </article>
+          </section>
+        </section>
+      </section>
+    </div>
+
+    <script src="./app.js" defer></script>
+  </body>
+</html>

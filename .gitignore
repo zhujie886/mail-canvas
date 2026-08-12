@@ -1,0 +1,17 @@
+# Mail.tm credentials and generated local state
+new_mailbox.json
+mailbox*.json
+sms_workspace.json
+
+# Python caches and local environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Editor and OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
